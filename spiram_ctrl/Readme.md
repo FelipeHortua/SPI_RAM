@@ -258,3 +258,7 @@ Internamente se pueden apreciar algunas señales dentro del controlador, la desc
 | `shift_empty` | 1 bit (Salida SPI/Datapath) | FSM | El bloque de desplazamiento avisa que los 4 bits actuales ya completaron su ciclo en el bus SIO y se requiere cargar el siguiente nibble. |
 | `t_CEM` | 1 bit (Salida Temporizador y FSM) | FSM y Temporizador | Señal de interrupción indicada desde el temporizador para dar inicio a la secuencia de refresco de la memoria para evitar la corrupción de datos. |
 | `t_cph` | 1 bit (Salida FSM) | Registros de interfaz y controlador de buffers tri-estado | Señal de recuperación para la interrupción temporal del avance del registro y forzar CS# a nivel alto durante 50us. |
+
+#Paso a diagramas funcionales y de estados
+
+El siguiente paso para el desarrollo del controlador es la generación de los diagramas funcionales y de estados a partir del diagrama de flujo propuesto inicialmente. A partir de la síntesis de estos diagramas, se genera el diagrama de bloques del controlador par finalmente implementar el código en Verilog del conjunto completo. 
