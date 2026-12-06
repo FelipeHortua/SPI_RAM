@@ -259,6 +259,7 @@ Internamente se pueden apreciar algunas señales dentro del controlador, la desc
 | `t_CEM` | 1 bit (Salida Temporizador y FSM) | FSM y Temporizador | Señal de interrupción indicada desde el temporizador para dar inicio a la secuencia de refresco de la memoria para evitar la corrupción de datos. |
 | `t_cph` | 1 bit (Salida FSM) | Registros de interfaz y controlador de buffers tri-estado | Señal de recuperación para la interrupción temporal del avance del registro y forzar CS# a nivel alto durante 50us. |
 
-#Paso a diagramas funcionales y de estados
+## Paso a diagramas funcionales y de estados
 
-El siguiente paso para el desarrollo del controlador es la generación de los diagramas funcionales y de estados a partir del diagrama de flujo propuesto inicialmente. A partir de la síntesis de estos diagramas, se genera el diagrama de bloques del controlador par finalmente implementar el código en Verilog del conjunto completo. 
+Del ítem anterior, el único diagrama de bloques totalmente válido sería el de caja negra. Dado que los diagramas funcionales y diagramas de estados no se han llevado a cabo, no se puede considerar el diagrama de bloques como una representación fiel a un proceso de síntesis según lo define Daniel Gajski. El primer paso para obtener el diagrama de bloques es, en esencia, la creación de los diagramas funcionales y de estado derivados del flujo principal planteado. 
+
