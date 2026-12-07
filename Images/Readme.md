@@ -34,3 +34,13 @@ Every image in this folder will be assigned and specified in this file. Based on
 | `RELOJ.svg` | Downloaded picture from draw.io showing functional diagram for RELOJ method| Own/co Draw.io |
 | `SERIAL.svg` | Downloaded picture from draw.io showing functional diagram for SERIAL method| Own/co Draw.io |
 | `VIGILANTE_CEM.svg` | Downloaded picture from draw.io showing functional diagram for VIGILANTE_CEM method| Own/co Draw.io |
+| `ACCESO_S.svg` | Downloaded picture from draw.io showing state diagram for ACCESO function| Own/co Draw.io |
+| `DIRECCIONAMIENTO_S.svg` | Downloaded picture from draw.io showing state diagram for DIRECCIONAMIENTO function| Own/co Draw.io |
+| `ESCRITURA_S.svg` | Downloaded picture from draw.io showing state diagram for ESCRITURA function| Own/co Draw.io |
+| `ESPERA_S.svg` | Downloaded picture from draw.io showing state diagram for ESPERA method| Own/co Draw.io |
+| `INICIALIZACIÓN_S.svg` | Downloaded picture from draw.io showing state diagram for INICIALIZACION method| Own/co Draw.io |
+| `LECTURA_S.svg` | Downloaded picture from draw.io showing state diagram for LECTURA function| Own/co Draw.io |
+| `PAUSA_CEM_S.svg` | Downloaded picture from draw.io showing state diagram for PAUSA_CEM method| Own/co Draw.io |
+| `RELOJ_S.svg` | Downloaded picture from draw.io showing state diagram for RELOJ method| Own/co Draw.io |
+| `SERIAL_S.svg` | Downloaded picture from draw.io showing state diagram for SERIAL method| Own/co Draw.io |
+| `VIGILANTE_CEM_S.svg` | Downloaded picture from draw.io showing state diagram for VIGILANTE_CEM method| Own/co Draw.io |
