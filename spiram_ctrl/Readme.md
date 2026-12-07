@@ -268,3 +268,9 @@ Del ítem anterior, el único diagrama de bloques totalmente válido sería el d
 <p align="center">
   <img src="../Images/Flujo Control y temporización.svg" alt="Control y Temporización spiram_ctrl">
 </p>
+
+## Diagrama de flujo del decodificador (IA asistido).
+
+<p align="center">
+  <img src="../Images/Flujo_Decodificador.svg" alt="Decodificador spiram_ctrl">
+</p>
