@@ -23,3 +23,14 @@ Every image in this folder will be assigned and specified in this file. Based on
 | `Configurar controlador en modo 1-bit SPI.svg` | Downloaded picture from draw.io explaining Configurar controlador en modo 1-bit SPI function | Own/co Draw.io |
 | `Blackbox.svg` | Downloaded picture from draw.io showing block diagram for spiram_ctrl | Own/co Draw.io |
 | `Expanded_Box.svg` | Downloaded picture from draw.io showing block diagram for spiram_ctrl on expanded form| Own/co Draw.io |
+| `ACCESO.svg` | Downloaded picture from draw.io showing functional diagram for ACCESO function| Own/co Draw.io |
+| `DECODIFICACION.svg` | Downloaded picture from draw.io showing functional diagram for DECODIFICACION function| Own/co Draw.io |
+| `DIRECCIONAMIENTO.svg` | Downloaded picture from draw.io showing functional diagram for DIRECCIONAMIENTO function| Own/co Draw.io |
+| `ESCRITURA.svg` | Downloaded picture from draw.io showing functional diagram for ESCRITURA function| Own/co Draw.io |
+| `ESPERA.svg` | Downloaded picture from draw.io showing functional diagram for ESPERA method| Own/co Draw.io |
+| `INICIALIZACION.svg` | Downloaded picture from draw.io showing functional diagram for INICIALIZACION method| Own/co Draw.io |
+| `LECTURA.svg` | Downloaded picture from draw.io showing functional diagram for LECTURA function| Own/co Draw.io |
+| `PAUSA_CEM.svg` | Downloaded picture from draw.io showing functional diagram for PAUSA_CEM method| Own/co Draw.io |
+| `RELOJ.svg` | Downloaded picture from draw.io showing functional diagram for RELOJ method| Own/co Draw.io |
+| `SERIAL.svg` | Downloaded picture from draw.io showing functional diagram for SERIAL method| Own/co Draw.io |
+| `SERIAL.svg` | Downloaded picture from draw.io showing functional diagram for VIGILANTE_CEM method| Own/co Draw.io |
