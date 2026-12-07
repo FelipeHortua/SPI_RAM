@@ -527,7 +527,7 @@ No tiene variables internas.
  
 #### INICIALIZACIÓN
 
-![INICIALIZACIÓN function](../Images/INICIALIZACION.svg)
+![INICIALIZACIÓN function](../Images/INICIALIZACIÓN.svg)
  
 **Finalidad.** Prepara las cuatro memorias desde el encendido hasta dejarlas en modo QPI y listas para recibir peticiones de la CPU.
  
