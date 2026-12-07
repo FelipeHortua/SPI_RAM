@@ -263,3 +263,8 @@ Internamente se pueden apreciar algunas señales dentro del controlador, la desc
 
 Del ítem anterior, el único diagrama de bloques totalmente válido sería el de caja negra. Dado que los diagramas funcionales y diagramas de estados no se han llevado a cabo, no se puede considerar el diagrama de bloques como una representación fiel a un proceso de síntesis según lo define Daniel Gajski. El primer paso para obtener el diagrama de bloques es, en esencia, la creación de los diagramas funcionales y de estado derivados del flujo principal planteado. 
 
+## Diagrama de flujo de control y temporización (IA asistido).
+
+<p align="center">
+  <img src="../Images/Flujo_Control_y_temporización.svg" alt="Control y Temporización spiram_ctrl">
+</p>
