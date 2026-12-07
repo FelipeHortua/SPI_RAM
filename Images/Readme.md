@@ -33,4 +33,4 @@ Every image in this folder will be assigned and specified in this file. Based on
 | `PAUSA_CEM.svg` | Downloaded picture from draw.io showing functional diagram for PAUSA_CEM method| Own/co Draw.io |
 | `RELOJ.svg` | Downloaded picture from draw.io showing functional diagram for RELOJ method| Own/co Draw.io |
 | `SERIAL.svg` | Downloaded picture from draw.io showing functional diagram for SERIAL method| Own/co Draw.io |
-| `SERIAL.svg` | Downloaded picture from draw.io showing functional diagram for VIGILANTE_CEM method| Own/co Draw.io |
+| `VIGILANTE_CEM.svg` | Downloaded picture from draw.io showing functional diagram for VIGILANTE_CEM method| Own/co Draw.io |
