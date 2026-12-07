@@ -266,5 +266,5 @@ Del ítem anterior, el único diagrama de bloques totalmente válido sería el d
 ## Diagrama de flujo de control y temporización (IA asistido).
 
 <p align="center">
-  <img src="../Images/Flujo_Control_y_temporización.svg" alt="Control y Temporización spiram_ctrl">
+  <img src="../Images/Flujo Control y temporización.svg" alt="Control y Temporización spiram_ctrl">
 </p>
