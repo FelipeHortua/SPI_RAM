@@ -375,7 +375,7 @@ No genera SCLK directamente ni es un segundo reloj del circuito: todo el control
  
 Agrupa los dos métodos que miden tiempo.
  
-### ESPERA
+#### ESPERA
 
 <p align="center">
   <img src="../Images/ESPERA.svg" alt="ESPERA method">
@@ -405,7 +405,7 @@ Agrupa los dos métodos que miden tiempo.
 | PAUSA_CEM | `ESPERA(T_CPH)` | Dar tiempo al refresco de la memoria. |
 | PAUSA_CEM | `ESPERA(T_DEC)` | Dejar que el CE# llegue a la memoria al reanudar. |
  
-### VIGILANTE_CEM
+#### VIGILANTE_CEM
 
 <p align="center">
   <img src="../Images/VIGILANTE_CEM.svg" alt="VIGILANTE_CEM method">
