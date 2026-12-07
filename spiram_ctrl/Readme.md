@@ -261,16 +261,428 @@ Internamente se pueden apreciar algunas señales dentro del controlador, la desc
 
 ## Paso a diagramas funcionales y de estados
 
-Del ítem anterior, el único diagrama de bloques totalmente válido sería el de caja negra. Dado que los diagramas funcionales y diagramas de estados no se han llevado a cabo, no se puede considerar el diagrama de bloques como una representación fiel a un proceso de síntesis según lo define Daniel Gajski. El primer paso para obtener el diagrama de bloques es, en esencia, la creación de los diagramas funcionales y de estado derivados del flujo principal planteado. 
+Del ítem anterior, el único diagrama de bloques totalmente válido sería el de caja negra. Dado que los diagramas funcionales y diagramas de estados no se han llevado a cabo, no se puede considerar el diagrama de bloques como una representación fiel a un proceso de síntesis según lo define Daniel Gajski. El primer paso para obtener el diagrama de bloques es, en esencia, la creación de los diagramas funcionales y de estado derivados del flujo principal planteado. A partir de esta sección se describe el comportamiento esperado del controlador como un conjunto de algoritmos con variables, asignaciones y condiciones. Lo esperado es que la creación de dichos diagramas faciliten la creación de posteriores diagramas de estados y de bloques. 
 
-## Diagrama de flujo de control y temporización (IA asistido).
+El comportamiento completo del controlador se divide en métodos (procedimientos comunes reutilizados) y funciones (etapas de funcionamiento del controlador). Para facilitar el entendimiento de esta sección, se describe para cada uno su finalidad y variables presentes. 
 
-<p align="center">
-  <img src="../Images/Flujo Control y temporización.svg" alt="Control y Temporización spiram_ctrl">
-</p>
+### Convenciones
+ - **Variables externas**: aparecen entre paréntesis junto al nombre del método o función. Las produce otro método/función o llegan desde la interfaz del controlador (expresado en la caja negra), el método las lee.
+ - **Variables internas**: se declaran e inicializan en la primera caja del diagrama. Es su punto de origen y funcionan de forma local.
+ - **Constantes y parámetros**: valores fijos que salen de las [hojas de datos de los integrados](../Datasheets) o decisiones de diseño. Se listan en la tabla de constantes y se pasan como externas.
+ - **Caja con doble borde**: llamada a un método o función; quien llama queda detenido hasta que haya un retorno.
+ - **Rombo con lazo "no" sobre sí mismo**: punto de espera. El diagrama se detiene ahí hasta que otro proceso, que trabaja en paralelo, cambia la variable evaluada. Cada rombo de espera indica entre paréntesis quién asigna esa variable.
+ - Cada caja equivale a un ciclo de `clk`. Todo el controlador funciona con un único reloj del sistema (27Mhz, oscilador de la tarjeta de desarrollo usada como referencia: TANG NANO 9K).
+### Métodos llamados y métodos concurrentes
+El controlador es hardware, así que varios procesos avanzan al mismo tiempo con cada ciclo de reloj. Hay dos tipos: 
 
-## Diagrama de flujo del decodificador (IA asistido).
+| Tipo | Métodos | Cómo funcionan |
+|---|---|---|
+| Llamados | ESPERA, SERIAL, PAUSA_CEM y las funciones | Empiezan cuando alguien los llama, terminan y devuelven el control. |
+| Concurrentes | RELOJ, VIGILANTE_CEM | Nunca terminan y nadie los llama. Funcionan todo el tiempo y se activan con una variable (`en` en RELOJ, `ce_n_o` en VIGILANTE_CEM). Sus resultados (`sclk_tick`, `t_cem`) los leen otros diagramas en sus rombos de espera. |
 
-<p align="center">
-  <img src="../Images/Flujo_Decodificador.svg" alt="Decodificador spiram_ctrl">
-</p>
+`SERIAL` es un caso intermedio: es un proceso que espera órdenes todo el tiempo, pero se usa como una llamada. Llamar `SERIAL` significa dar un pulso en `start` (`start=1` durante un ciclo y luego `start=0`) y espera a que `SERIAL` ponga el `DONE=1`. El pulso de un sólo ciclo es necesario por dos razones: 
+1. Si `start` queda en 1, `SERIAL` repetiría la transferencia al terminar.
+2. El ciclo `start=0` le da a serial el tiempo de borrar el `DONE` de la llamada anterior para que en una llamada posterior no se lea el de un proceso previamente finalizado.
+
+### Supuestos de diseño
+- **Cada transacción es de una palabra de 32 bits**. Cada lectura o escritura de la CPU es una transacción independiente: CE# baja, se transfiere una palabra y CE# sube. Una transacción dura entre 40 y 60 ciclos de reloj, menos que el límite `tCEM`. Si en el futuro el controlador hace ráfagas largas, la verificación de `tCEM` debe moverse dentro de `SERIAL`.
+- **Las escrituras parciales (byte o media palabra) se resuelven fuera del controlador.** Un adaptador entre la CPU y `spiram_ctrl` recibe la máscara de bytes de la CPU y hace lectura-modificación-escritura. El controlador siempre transfiere palabras completas y alineadas.
+- **La liberación de `reset` garantiza VDD ≥ VDD_min.** El controlador no puede medir voltaje. Como la FPGA y las memorias comparten la alimentación de 3.3 V, si la FPGA ya está configurada y ejecutando lógica, la alimentación lleva tiempo estable.
+- **`sel_o` solo cambia con `ce_n_o = 1`.** Con G0# en alto, el SN74HCS138 mantiene sus 8 salidas en alto. Cambiar `sel_o` con `ce_n_o = 0` generaría pulsos espurios en el CE# de otra memoria.
+- **Orden de bytes.** La CPU (RISC-V) es *little-endian*: el byte de la dirección más baja está en `[7:0]`. La memoria transmite primero el byte de la dirección más baja, con el nibble alto primero. Por eso los datos se reordenan por bytes (`swap`) antes de enviar y después de recibir.
+
+### Constantes y parámetros
+ 
+Todos los tiempos se convierten a ciclos de `clk` (27 MHz, periodo de 37.04 ns), redondeando siempre hacia arriba. Si cambia el reloj, solo hay que recalcular esta tabla: los algoritmos no cambian.
+ 
+| Nombre | Valor | Origen | Significado |
+|---|---|---|---|
+| `T_PWR` | 4050 ciclos | APS6404L, tPU ≥ 150 µs | Espera de inicialización tras el encendido. |
+| `T_DEC` | 2 ciclos | SN74HCS138, tpd ≤ 53 ns; APS6404L, tCSP ≥ 2.5 ns | Espera después de bajar `ce_n_o` para que el CE# llegue a la memoria antes del primer flanco de SCLK. |
+| `T_CPH` | 2 ciclos | APS6404L, tCPH ≥ 18 ns, con margen por el 138 | Tiempo mínimo con CE# en alto entre dos ráfagas. |
+| `T_RST` | 2 ciclos | APS6404L, tRST ≥ 50 ns | Tiempo después del comando Reset antes del siguiente comando. |
+| `T_GAP` | 2 ciclos | máx(`T_CPH`, `T_RST`) | Espera entre comandos durante la inicialización. |
+| `T_CEM_LIM` | 88 ciclos | APS6404L, tCEM = 4 µs (108 ciclos), menos la fase más larga (17) y el cierre (3) | Tiempo con CE# en bajo a partir del cual se solicita la pausa de refresco. |
+| `DIV_H` | 1 ciclo | APS6404L, tCLK ≥ 11.9 ns | Duración de medio periodo de SCLK. Con 1, SCLK = 13.5 MHz (periodo de 74 ns). |
+| `N_DUMMY` | 6 ciclos de SCLK | APS6404L, tabla 8.5 (`0xEB` en QPI) | Ciclos de espera de la lectura. |
+| `OP_RD` | `0xEB` | APS6404L, tabla 8.5 | Opcode de lectura en QPI (*Fast Quad Read*). |
+| `OP_WR` | `0x38` | APS6404L, tabla 8.5 | Opcode de escritura en QPI. |
+| `CMD` | `{0x66, 0x99, 0x35}` | APS6404L, secciones 7, 10.3 y 12 | Comandos de inicialización: Reset Enable, Reset y Enter Quad Mode. |
+| `TX`, `RX`, `DUMMY` | `00`, `01`, `10` | decisión de diseño | Operaciones de SERIAL: transmitir, recibir y ciclos de espera. |
+ 
+`tCEM` vale 8 µs en las memorias de grado estándar y 4 µs en las de grado extendido. Se usa 4 µs como valor conservador.
+ 
+### Mapa de pines
+ 
+| Señal del controlador | Destino | Pin |
+|---|---|---|
+| `sel_o[0]` | SN74HCS138, A0 | 1 |
+| `sel_o[1]` | SN74HCS138, A1 | 2 |
+| `ce_n_o` | SN74HCS138, G0# | 4 |
+| (fijo en la tarjeta) | SN74HCS138, A2 = 0, G1# = 0, G2 = 1 | 3, 5, 6 |
+| `sclk_o` | 4 memorias, SCLK | 6 |
+| `sio_io[0]` | 4 memorias, SI/SIO0 | 5 |
+| `sio_io[1]` | 4 memorias, SO/SIO1 | 2 |
+| `sio_io[2]` | 4 memorias, SIO2 | 3 |
+| `sio_io[3]` | 4 memorias, SIO3 | 7 |
+ 
+| `sel_o` | Salida del 138 (pin) | Línea | Memoria (CE#, pin 1) | Rango de direcciones |
+|---|---|---|---|---|
+| `00` | Y0 (15) | CE1 | (1) | `0x000_0000` – `0x07F_FFFF` |
+| `01` | Y1 (14) | CE2 | (2) | `0x080_0000` – `0x0FF_FFFF` |
+| `10` | Y2 (13) | CE3 | (3) | `0x100_0000` – `0x17F_FFFF` |
+| `11` | Y3 (12) | CE4 | (4) | `0x180_0000` – `0x1FF_FFFF` |
+ 
+### Organización general
+ 
+```
+INICIALIZACIÓN ──► ACCESO (se repite por cada petición de la CPU)
+                     ├── DECODIFICACIÓN
+                     ├── DIRECCIONAMIENTO
+                     ├── ESCRITURA ──► PAUSA_CEM
+                     └── LECTURA ────► PAUSA_CEM
+ 
+Métodos llamados:     ESPERA, SERIAL, PAUSA_CEM
+Procesos concurrentes: RELOJ, VIGILANTE_CEM (y SERIAL esperando órdenes)
+```
+ 
+---
+ 
+### Métodos
+ 
+#### RELOJ
+
+![RELOJ function diagram](../Images/RELOJ.svg)
+ 
+**Finalidad.** Marca el ritmo del reloj de las memorias (SCLK). Genera un pulso, `sclk_tick`, que dura un ciclo de `clk` y aparece una vez por cada medio periodo de SCLK. SERIAL avanza solo cuando llega ese pulso, y así la velocidad de SCLK se controla cambiando una sola constante (`DIV_H`), sin tocar el algoritmo.
+ 
+No genera SCLK directamente ni es un segundo reloj del circuito: todo el controlador sigue funcionando con `clk`, y SCLK es una salida más que SERIAL pone en 0 o en 1. Así se evita tener dos dominios de reloj.
+ 
+**Tipo:** concurrente. Funciona mientras SERIAL tenga `en = 1`. Con `en = 0`, el contador se mantiene en cero para que cada transferencia arranque alineada.
+ 
+**Diagrama:** `1_RELOJ`
+ 
+| Variable | Ancho | Tipo | Viene de | Va hacia | Significado |
+|---|---|---|---|---|---|
+| `en` | 1 | externa | SERIAL | — | Activa la generación de pulsos. |
+| `DIV_H` | — | externa (parámetro) | tabla de constantes | — | Ciclos de `clk` por medio periodo de SCLK. |
+| `div_cnt` | 2 | interna | — | solo RELOJ | Cuenta ciclos de `clk` dentro de cada medio periodo. |
+| `sclk_tick` | 1 | interna | — | SERIAL | Pulso que autoriza a SERIAL a avanzar medio periodo. |
+ 
+#### TEMPORIZACIÓN
+ 
+Agrupa los dos métodos que miden tiempo.
+ 
+##### ESPERA
+
+![ESPERA method](../Images/ESPERA.svg)
+ 
+**Finalidad.** Detiene a quien la llama durante `T` ciclos de `clk`. Garantiza los tiempos mínimos que exigen el datasheet de la memoria y el del decodificador.
+ 
+**Tipo:** llamado.
+ 
+**Diagrama:** `2_ESPERA`
+ 
+| Variable | Ancho | Tipo | Viene de | Va hacia | Significado |
+|---|---|---|---|---|---|
+| `T` | 12 | externa | quien llama | — | Ciclos que se deben esperar. |
+| `cnt_t` | 12 | interna | — | solo ESPERA | Contador de ciclos transcurridos. |
+| `T_DONE` | 1 | interna | — | quien llama | Indica que la espera terminó. |
+
+**Quién llama a ESPERA y para qué:**
+ 
+| Llamado desde | Llamada | Para qué |
+|---|---|---|
+| INICIALIZACIÓN | `ESPERA(T_PWR)` | Esperar los 150 µs del encendido. |
+| INICIALIZACIÓN | `ESPERA(T_DEC)` | Dejar que el CE# llegue a la memoria. |
+| INICIALIZACIÓN | `ESPERA(T_GAP)` | Mantener CE# en alto entre comandos. |
+| ACCESO | `ESPERA(T_DEC)` | Dejar que el CE# llegue a la memoria. |
+| ACCESO | `ESPERA(T_CPH)` | Mantener CE# en alto antes de la siguiente transacción. |
+| PAUSA_CEM | `ESPERA(T_CPH)` | Dar tiempo al refresco de la memoria. |
+| PAUSA_CEM | `ESPERA(T_DEC)` | Dejar que el CE# llegue a la memoria al reanudar. |
+ 
+##### VIGILANTE_CEM
+
+![VIGILANTE_CEM](../Images/VIGILANTE_CEM.svg)
+ 
+**Finalidad.** Vigila el límite `tCEM` del datasheet: el CE# de una memoria no puede permanecer en bajo más de 4 µs, porque eso bloquea su refresco interno y corrompe los datos. VIGILANTE_CEM cuenta cuántos ciclos lleva `ce_n_o` en bajo y activa `t_cem` al llegar a `T_CEM_LIM`. Cada vez que `ce_n_o` sube, el contador vuelve a cero.
+ 
+No detiene nada por sí mismo: solo avisa. Quien actúa es PAUSA_CEM.
+ 
+**Tipo:** concurrente. Funciona todo el tiempo.
+ 
+**Diagrama:** `3_VIGILANTE_CEM`
+ 
+| Variable | Ancho | Tipo | Viene de | Va hacia | Significado |
+|---|---|---|---|---|---|
+| `ce_n_o` | 1 | externa | INICIALIZACIÓN, ACCESO, PAUSA_CEM | — | Estado del CE#: 1 = inactivo, 0 = activo. |
+| `T_CEM_LIM` | — | externa (parámetro) | tabla de constantes | — | Límite de ciclos con CE# en bajo. |
+| `cem_cnt` | 7 | interna | — | solo VIGILANTE_CEM | Ciclos que lleva CE# en bajo. |
+| `t_cem` | 1 | interna | — | PAUSA_CEM (a través de ESCRITURA y LECTURA) | Aviso de que se alcanzó el límite. |
+ 
+#### SERIAL
+
+![SERIAL method](../Images/SERIAL.svg)
+ 
+**Finalidad.** Es el único método que mueve bits por los pines hacia y desde las memorias. Reúne tres tareas:
+ 
+- **Registro y desplazamiento:** guarda el dato en el registro `sr` (32 bits, alineado a la izquierda) y lo desplaza en cada ciclo de SCLK, 1 bit en modo SPI o 4 bits (un nibble) en modo QPI.
+- **Transmisión y recepción:** saca por los pines la parte alta de `sr` o mete por la derecha lo que llega desde la memoria. Al terminar una recepción, `sr` contiene la palabra completa.
+- **Control del tri-estado:** decide qué pines maneja el controlador (`oe`). Al transmitir los toma; al recibir o en los ciclos de espera, los libera para que la memoria los maneje.
+ 
+Respeta el modo SPI 0 de la memoria: el dato se coloca mientras SCLK está en bajo y se lee en el flanco de subida. El último medio periodo devuelve SCLK a 0, que es su estado de reposo.
+ 
+Las operaciones RX y DUMMY son idénticas dentro de SERIAL (bus libre, desplazar lo que llegue). La diferencia está en quien llama: después de RX se usa `sr`, y después de DUMMY no.
+ 
+Sus valores iniciales (SCLK = 0 y SIO[3:0] en bajo) cumplen lo que exige el datasheet durante los 150 µs del encendido.
+ 
+**Tipo:** proceso que espera órdenes. Se usa como llamado mediante el pulso de `start`.
+ 
+**Diagrama:** `4_SERIAL`
+ 
+| Variable | Ancho | Tipo | Viene de | Va hacia | Significado |
+|---|---|---|---|---|---|
+| `start` | 1 | externa | la llamada | — | Pulso que inicia una transferencia. |
+| `dir` | 2 | externa | la llamada | — | Operación: `TX`, `RX` o `DUMMY`. |
+| `dato` | 32 | externa | la llamada | — | Valor que se va a transmitir, alineado a la izquierda. Solo se usa en `TX`. |
+| `len` | 4 | externa | la llamada | — | Duración de la transferencia en ciclos de SCLK. |
+| `qpi` | 1 | externa | INICIALIZACIÓN | — | Modo del bus: 0 = SPI (1 bit por ciclo), 1 = QPI (4 bits por ciclo). |
+| `sclk_tick` | 1 | externa | RELOJ | — | Autoriza avanzar medio periodo de SCLK. |
+| `sio_in[3:0]` | 4 | externa | pines `sio_io` | — | Valor presente en el bus. |
+| `TX`, `RX`, `DUMMY` | 2 | interna (constante) | — | todos los que llaman a SERIAL | Códigos de operación. |
+| `sr` | 32 | interna | — | LECTURA (a través de ACCESO) | Registro de desplazamiento. |
+| `cnt` | 4 | interna | — | solo SERIAL | Ciclos de SCLK transcurridos. |
+| `en` | 1 | interna | — | RELOJ | Activa la generación de `sclk_tick`. |
+| `DONE` | 1 | interna | — | todos los que llaman a SERIAL | Indica que la transferencia terminó. |
+| `sclk_o` | 1 | interna (salida) | — | pin SCLK de las memorias | Reloj hacia las memorias. |
+| `sio_out[3:0]` | 4 | interna (salida) | — | pines `sio_io` | Valor que el controlador quiere poner en el bus. |
+| `oe[3:0]` | 4 | interna (salida) | — | buffers tri-estado de `sio_io` | Por pin: 1 = sale `sio_out`, 0 = alta impedancia. |
+ 
+**Valores de `oe`:**
+ 
+| Situación | `oe[3:0]` |
+|---|---|
+| Encendido (150 µs) | `1111` con `sio_out = 0000` (pines en bajo) |
+| Transmisión en SPI | `0001` (solo SIO0; SIO1 es la salida de la memoria) |
+| Transmisión en QPI | `1111` |
+| Recepción, ciclos de espera y reposo | `0000` |
+ 
+**Quién llama a SERIAL y para qué:**
+ 
+| Llamado desde | Llamada | Para qué |
+|---|---|---|
+| INICIALIZACIÓN | `SERIAL(TX, {CMD[k], 24'b0}, 8)` | Enviar Reset Enable, Reset y Enter Quad Mode en modo SPI. |
+| ACCESO | `SERIAL(TX, {OP, 24'b0}, 2)` | Enviar el opcode de lectura o escritura. |
+| DIRECCIONAMIENTO | `SERIAL(TX, {A, 8'b0}, 6)` | Enviar la dirección de 24 bits. |
+| ESCRITURA | `SERIAL(TX, palabra_tx, 8)` | Enviar la palabra de la CPU a la memoria. |
+| LECTURA | `SERIAL(DUMMY, 32'b0, N_DUMMY)` | Generar los ciclos de espera de la lectura. |
+| LECTURA | `SERIAL(RX, 32'b0, 8)` | Recibir la palabra desde la memoria. |
+| PAUSA_CEM | `SERIAL(TX, {OP, 24'b0}, 2)` | Reenviar el opcode después del refresco. |
+| PAUSA_CEM | `SERIAL(DUMMY, 32'b0, N_DUMMY)` | Repetir los ciclos de espera después del refresco (solo en lectura). |
+ 
+#### PAUSA_CEM
+
+![PAUSA_CEM method](../Images/PAUSA_CEM.svg)
+ 
+**Finalidad.** Actúa cuando VIGILANTE_CEM avisa que el CE# lleva demasiado tiempo en bajo. Pausa la transacción para que la memoria refresque y luego la deja lista para continuar donde iba.
+ 
+Al subir CE#, la memoria termina el comando activo y olvida el opcode y la dirección (datasheet, sección 8.6). Por eso, después del refresco, PAUSA_CEM vuelve a enviar el encabezado: opcode, dirección y, en lectura, los ciclos de espera. Cuando retorna, quien la llamó continúa con su fase de datos.
+ 
+Pasos:
+ 
+1. Si `t_cem = 0`, retorna de inmediato.
+2. Sube CE# y espera `T_CPH`. Mientras CE# está en alto, la memoria refresca y VIGILANTE_CEM se reinicia solo.
+3. Baja CE# (la memoria seleccionada no cambia porque `sel_o` no se modificó) y espera `T_DEC`.
+4. Reenvía el opcode y la dirección.
+5. Si es lectura, repite los ciclos de espera.
+ 
+Se llama justo antes de cada fase de datos, que es la más larga, y nunca a la mitad de una fase. Así no quedan datos a medio enviar.
+ 
+**Tipo:** llamado.
+ 
+**Diagrama:** `11_PAUSA_CEM`
+ 
+| Variable | Ancho | Tipo | Viene de | Va hacia | Significado |
+|---|---|---|---|---|---|
+| `t_cem` | 1 | externa | VIGILANTE_CEM | — | Aviso de límite de tiempo alcanzado. |
+| `OP` | 8 | externa | ACCESO | SERIAL (en la llamada) | Opcode de la transacción en curso. |
+| `addr_r` | 25 | externa | ACCESO | DIRECCIONAMIENTO (en la llamada) | Dirección de la transacción en curso. |
+| `we_r` | 1 | externa | ACCESO | — | Tipo de operación: 1 = escritura, 0 = lectura. Decide si se repiten los ciclos de espera. |
+| `DONE` | 1 | externa | SERIAL | — | Fin de cada transferencia. |
+| `T_CPH`, `T_DEC` | — | externas (parámetros) | tabla de constantes | ESPERA (en la llamada) | Esperas de CE# en alto y del decodificador. |
+| `N_DUMMY` | — | externa (parámetro) | tabla de constantes | SERIAL (en la llamada) | Ciclos de espera de la lectura. |
+| `TX`, `DUMMY` | 2 | externas (constantes) | SERIAL | SERIAL (en la llamada) | Operaciones usadas. |
+| `ce_n_o` | 1 | escrita aquí, declarada en ACCESO | ACCESO | SN74HCS138 G0# (pin 4), VIGILANTE_CEM | Habilitación de la memoria seleccionada. |
+ 
+No tiene variables internas.
+ 
+**Quién llama a PAUSA_CEM y para qué:**
+ 
+| Llamado desde | Momento | Para qué |
+|---|---|---|
+| ESCRITURA | antes de enviar los 8 nibbles de datos | Evitar que la fase de datos exceda `tCEM`. |
+| LECTURA | después de los ciclos de espera, antes de recibir los 8 nibbles de datos | Evitar que la fase de datos exceda `tCEM`. |
+ 
+### Funciones
+ 
+#### INICIALIZACIÓN
+
+![INICIALIZACIÓN function](../Images/INICIALIZACION.svg)
+ 
+**Finalidad.** Prepara las cuatro memorias desde el encendido hasta dejarlas en modo QPI y listas para recibir peticiones de la CPU.
+ 
+Las memorias arrancan en modo SPI estándar. Según el datasheet, necesitan 150 µs con CE# en alto, SCLK en bajo y SIO en bajo, y después un reset por software antes de usarse. La secuencia es:
+ 
+1. Esperar a que se libere `reset`, lo que garantiza que la alimentación es estable.
+2. Esperar 150 µs una sola vez. Con `ce_n_o = 1`, el decodificador mantiene en alto los CE# de las cuatro memorias, así que las cuatro cumplen esta espera al mismo tiempo.
+3. Para cada memoria, una por una (el decodificador solo puede activar una a la vez): enviar Reset Enable (`0x66`), Reset (`0x99`) y Enter Quad Mode (`0x35`), cada uno en su propia ventana de CE# y separados por `T_GAP`.
+4. Pasar el bus a modo QPI (`qpi = 1`) y liberar a la CPU (`wbusy = rbusy = 0`).
+ 
+La memoria no confirma la recepción de los comandos. El cambio de modo se asume después de enviar `0x35`.
+ 
+Mientras dura la inicialización, `wbusy` y `rbusy` están en 1, así que la CPU no puede hacer peticiones antes de que las memorias estén listas.
+ 
+**Diagrama:** `5_INICIALIZACION`
+ 
+| Variable | Ancho | Tipo | Viene de | Va hacia | Significado |
+|---|---|---|---|---|---|
+| `reset` | 1 | externa | caja negra (sistema) | — | Reinicio global. Su liberación indica que VDD es estable. |
+| `DONE` | 1 | externa | SERIAL | — | Fin del envío de cada comando. |
+| `T_PWR`, `T_DEC`, `T_GAP` | — | externas (parámetros) | tabla de constantes | ESPERA (en la llamada) | Esperas de encendido, del decodificador y entre comandos. |
+| `TX` | 2 | externa (constante) | SERIAL | SERIAL (en la llamada) | Operación de envío. |
+| `wbusy`, `rbusy` | 1 | interna (salida) | — | caja negra, hacia la CPU | Mantienen a la CPU en espera hasta terminar. |
+| `ce_n_o` | 1 | interna (salida) | — | SN74HCS138 G0# (pin 4), VIGILANTE_CEM | Habilitación de la memoria seleccionada. |
+| `sel_o` | 2 | interna (salida) | — | SN74HCS138 A1 y A0 (pines 2 y 1) | Memoria seleccionada. |
+| `qpi` | 1 | interna | — | SERIAL | Modo del bus: 0 = SPI, 1 = QPI. |
+| `chip` | 2 | interna | — | solo INICIALIZACIÓN | Memoria que se está configurando (0 a 3). |
+| `k` | 2 | interna | — | solo INICIALIZACIÓN | Índice del comando que se está enviando (0 a 2). |
+| `CMD` | 3 × 8 | interna (constante) | — | solo INICIALIZACIÓN | Lista de comandos: `0x66`, `0x99`, `0x35`. |
+ 
+#### ACCESO
+
+![ACCESO function](../Images/ACCESO.svg)
+ 
+**Finalidad.** Atiende las peticiones de la CPU una vez terminada la inicialización. Dirige la transacción completa y delega cada parte en una función:
+ 
+1. Espera una petición válida (`cs` y `rd` o `wr`).
+2. Captura la dirección, el dato y el tipo de operación, porque la CPU solo los señala durante un ciclo, y activa el `busy` correspondiente.
+3. Calcula la memoria con DECODIFICACIÓN y la selecciona en el decodificador, siempre con CE# en alto.
+4. Elige el opcode (`0x38` para escritura, `0xEB` para lectura), baja CE# y lo envía.
+5. Envía la dirección con DIRECCIONAMIENTO.
+6. Llama a ESCRITURA o a LECTURA según el tipo de operación. En lectura, entrega a la CPU la palabra recibida.
+7. Sube CE#, espera `T_CPH` y libera a la CPU.
+ 
+`wbusy` y `rbusy` deben subir en el mismo ciclo en que llega la petición, porque la CPU revisa esas señales en ese mismo ciclo. En la implementación deben ser combinacionales.
+ 
+**Diagrama:** `6_ACCESO`
+ 
+| Variable | Ancho | Tipo | Viene de | Va hacia | Significado |
+|---|---|---|---|---|---|
+| `cs` | 1 | externa | caja negra (CPU) | — | Petición de acceso a esta memoria. |
+| `rd` | 1 | externa | caja negra (CPU) | — | Petición de lectura (pulso de un ciclo). |
+| `wr` | 1 | externa | caja negra (CPU) | — | Petición de escritura (pulso de un ciclo). |
+| `addr[24:0]` | 25 | externa | caja negra (CPU) | — | Dirección solicitada. |
+| `wdata[31:0]` | 32 | externa | caja negra (CPU) | — | Dato que se va a escribir. |
+| `DONE` | 1 | externa | SERIAL | — | Fin del envío del opcode. |
+| `t_cem` | 1 | externa | VIGILANTE_CEM | ESCRITURA, LECTURA (en la llamada) | Aviso de límite de tiempo. |
+| `sr[31:0]` | 32 | externa | SERIAL | LECTURA (en la llamada) | Palabra recibida. |
+| `T_DEC`, `T_CPH` | — | externas (parámetros) | tabla de constantes | ESPERA, ESCRITURA, LECTURA | Esperas del decodificador y de CE# en alto. |
+| `N_DUMMY` | — | externa (parámetro) | tabla de constantes | ESCRITURA, LECTURA | Ciclos de espera de la lectura. |
+| `TX`, `RX`, `DUMMY` | 2 | externas (constantes) | SERIAL | SERIAL y funciones llamadas | Operaciones. |
+| `OP_RD`, `OP_WR` | 8 | interna (constante) | — | solo ACCESO | Opcodes `0xEB` y `0x38`. |
+| `addr_r` | 25 | interna | — | DECODIFICACIÓN, DIRECCIONAMIENTO, ESCRITURA, LECTURA | Dirección capturada. |
+| `wdata_r` | 32 | interna | — | ESCRITURA | Dato capturado. |
+| `we_r` | 1 | interna | — | ESCRITURA, LECTURA, PAUSA_CEM | Tipo de operación capturado: 1 = escritura, 0 = lectura. |
+| `OP` | 8 | interna | — | SERIAL, ESCRITURA, LECTURA | Opcode de la transacción. |
+| `sel` | 2 | interna | — | solo ACCESO | Memoria calculada por DECODIFICACIÓN. |
+| `palabra` | 32 | interna | — | solo ACCESO | Palabra devuelta por LECTURA. |
+| `ce_n_o` | 1 | interna (salida) | — | SN74HCS138 G0# (pin 4), VIGILANTE_CEM | Habilitación de la memoria seleccionada. |
+| `sel_o` | 2 | interna (salida) | — | SN74HCS138 A1 y A0 (pines 2 y 1) | Memoria seleccionada. |
+| `rdata` | 32 | interna (salida) | — | caja negra, hacia la CPU | Palabra leída. |
+| `wbusy` | 1 | interna (salida) | — | caja negra, hacia la CPU | Escritura en curso. |
+| `rbusy` | 1 | interna (salida) | — | caja negra, hacia la CPU | Lectura en curso. |
+ 
+`ce_n_o`, `sel_o`, `wbusy` y `rbusy` también las escribe INICIALIZACIÓN. ACCESO las vuelve a declarar con sus valores de reposo porque toma el control de ellas desde ese punto.
+ 
+#### DECODIFICACIÓN
+
+![DECODIFICACIÓN function](../Images/DECODIFICACION.svg)
+ 
+**Finalidad.** Determina **a cuál de las cuatro memorias** va la transacción. Toma los dos bits más altos de la dirección (`addr_r[24:23]`), que son los que van a las entradas A1 y A0 del SN74HCS138. ACCESO es quien asigna el resultado a `sel_o`, siempre con CE# en alto.
+ 
+**Diagrama:** `7_DECODIFICACION`
+ 
+| Variable | Ancho | Tipo | Viene de | Va hacia | Significado |
+|---|---|---|---|---|---|
+| `addr_r[24:0]` | 25 | externa | ACCESO | — | Dirección capturada. |
+| `sel` | 2 | interna (devuelta) | — | ACCESO (`sel_o = sel`) | Memoria elegida: `sel[1]` → A1 (pin 2), `sel[0]` → A0 (pin 1). |
+ 
+#### DIRECCIONAMIENTO
+
+![DIRECCIONAMIENTO function](../Images/DIRECCIONAMIENTO.svg)
+ 
+**Finalidad.** Indica **en qué posición** dentro de la memoria elegida se lee o escribe, y la envía. Arma la dirección de 24 bits que espera la memoria:
+ 
+- **Bit 23 en 0:** cada memoria solo usa `A[22:0]` (8 MB), pero el protocolo siempre envía 24 bits.
+- **`addr_r[22:2]`:** la posición de la palabra dentro de la memoria.
+- **Bits 1 y 0 en 0:** las transacciones siempre son de palabra completa y alineada.
+ 
+**Diagrama:** `8_DIRECCIONAMIENTO`
+ 
+| Variable | Ancho | Tipo | Viene de | Va hacia | Significado |
+|---|---|---|---|---|---|
+| `addr_r[24:0]` | 25 | externa | ACCESO, PAUSA_CEM | — | Dirección capturada. |
+| `DONE` | 1 | externa | SERIAL | — | Fin del envío. |
+| `TX` | 2 | externa (constante) | SERIAL | SERIAL (en la llamada) | Operación de envío. |
+| `A[23:0]` | 24 | interna | — | SERIAL (en la llamada) | Dirección dentro de la memoria. |
+ 
+#### ESCRITURA
+
+![ESCRITURA function](../Images/ESCRITURA.svg)
+ 
+**Finalidad.** Envía la palabra de la CPU a la memoria. Primero reordena los bytes para que salga primero el de la dirección más baja (`wdata_r[7:0]`). Antes de la fase de datos llama a PAUSA_CEM, por si hiciera falta el refresco.
+ 
+**Diagrama:** `9_ESCRITURA`
+ 
+| Variable | Ancho | Tipo | Viene de | Va hacia | Significado |
+|---|---|---|---|---|---|
+| `wdata_r[31:0]` | 32 | externa | ACCESO | — | Dato capturado. |
+| `OP`, `addr_r`, `we_r` | 8, 25, 1 | externas | ACCESO | PAUSA_CEM (en la llamada) | Datos de la transacción, por si hay que reenviar el encabezado. |
+| `DONE` | 1 | externa | SERIAL | — | Fin del envío. |
+| `t_cem` | 1 | externa | VIGILANTE_CEM | PAUSA_CEM (en la llamada) | Aviso de límite de tiempo. |
+| `T_CPH`, `T_DEC`, `N_DUMMY` | — | externas (parámetros) | tabla de constantes | PAUSA_CEM (en la llamada) | Tiempos usados en la pausa. |
+| `TX`, `DUMMY` | 2 | externas (constantes) | SERIAL | SERIAL y PAUSA_CEM | Operaciones. |
+| `palabra_tx` | 32 | interna | — | SERIAL (en la llamada) | `wdata_r` con los bytes reordenados. |
+ 
+#### LECTURA
+
+![LECTURA function](../Images/LECTURA.svg)
+ 
+**Finalidad.** Recibe una palabra de la memoria y la deja en el orden que espera la CPU:
+ 
+1. Genera los 6 ciclos de espera que exige el comando de lectura `0xEB`. Durante ellos el bus queda libre.
+2. Llama a PAUSA_CEM, por si hiciera falta el refresco.
+3. Recibe los 8 nibbles de datos en `sr`.
+4. Reordena los bytes (`swap`) y devuelve la palabra a ACCESO, que la entrega a la CPU en `rdata`.
+ 
+**Diagrama:** `10_LECTURA`
+ 
+| Variable | Ancho | Tipo | Viene de | Va hacia | Significado |
+|---|---|---|---|---|---|
+| `OP`, `addr_r`, `we_r` | 8, 25, 1 | externas | ACCESO | PAUSA_CEM (en la llamada) | Datos de la transacción, por si hay que reenviar el encabezado. |
+| `DONE` | 1 | externa | SERIAL | — | Fin de cada fase. |
+| `t_cem` | 1 | externa | VIGILANTE_CEM | PAUSA_CEM (en la llamada) | Aviso de límite de tiempo. |
+| `sr[31:0]` | 32 | externa | SERIAL | — | Palabra recibida, en el orden de llegada. |
+| `T_CPH`, `T_DEC`, `N_DUMMY` | — | externas (parámetros) | tabla de constantes | SERIAL y PAUSA_CEM | Tiempos y ciclos de espera. |
+| `TX`, `RX`, `DUMMY` | 2 | externas (constantes) | SERIAL | SERIAL y PAUSA_CEM | Operaciones. |
+| `palabra` | 32 | interna (devuelta) | — | ACCESO (`rdata = palabra`) | Palabra en el orden de la CPU. |
+ 
+**Quién llama a cada función y para qué:**
+ 
+| Función | Llamada desde | Para qué |
+|---|---|---|
+| DECODIFICACIÓN | ACCESO | Elegir la memoria antes de bajar CE#. |
+| DIRECCIONAMIENTO | ACCESO | Enviar la dirección después del opcode. |
+| DIRECCIONAMIENTO | PAUSA_CEM | Reenviar la dirección después del refresco. |
+| ESCRITURA | ACCESO | Enviar los datos cuando `we_r = 1`. |
+| LECTURA | ACCESO | Recibir los datos cuando `we_r = 0`. |
