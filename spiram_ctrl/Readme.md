@@ -259,7 +259,7 @@ Internamente se pueden apreciar algunas señales dentro del controlador, la desc
 | `t_CEM` | 1 bit (Salida Temporizador y FSM) | FSM y Temporizador | Señal de interrupción indicada desde el temporizador para dar inicio a la secuencia de refresco de la memoria para evitar la corrupción de datos. |
 | `t_cph` | 1 bit (Salida FSM) | Registros de interfaz y controlador de buffers tri-estado | Señal de recuperación para la interrupción temporal del avance del registro y forzar CS# a nivel alto durante 50us. |
 
-## Paso a diagramas funcionales y de estados
+## Paso a diagramas funcionales
 
 Del ítem anterior, el único diagrama de bloques totalmente válido sería el de caja negra. Dado que los diagramas funcionales y diagramas de estados no se han llevado a cabo, no se puede considerar el diagrama de bloques como una representación fiel a un proceso de síntesis según lo define Daniel Gajski. El primer paso para obtener el diagrama de bloques es, en esencia, la creación de los diagramas funcionales y de estado derivados del flujo principal planteado. A partir de esta sección se describe el comportamiento esperado del controlador como un conjunto de algoritmos con variables, asignaciones y condiciones. Lo esperado es que la creación de dichos diagramas faciliten la creación de posteriores diagramas de estados y de bloques. 
 
@@ -352,7 +352,9 @@ Procesos concurrentes: RELOJ, VIGILANTE_CEM (y SERIAL esperando órdenes)
  
 #### RELOJ
 
-![RELOJ function diagram](../Images/RELOJ.svg)
+<p align="center">
+  <img src="../Images/RELOJ.svg" alt="RELOJ function diagram">
+</p>
  
 **Finalidad.** Marca el ritmo del reloj de las memorias (SCLK). Genera un pulso, `sclk_tick`, que dura un ciclo de `clk` y aparece una vez por cada medio periodo de SCLK. SERIAL avanza solo cuando llega ese pulso, y así la velocidad de SCLK se controla cambiando una sola constante (`DIV_H`), sin tocar el algoritmo.
  
@@ -375,7 +377,9 @@ Agrupa los dos métodos que miden tiempo.
  
 ##### ESPERA
 
-![ESPERA method](../Images/ESPERA.svg)
+<p align="center">
+  <img src="../Images/ESPERA.svg" alt="ESPERA method">
+</p>
  
 **Finalidad.** Detiene a quien la llama durante `T` ciclos de `clk`. Garantiza los tiempos mínimos que exigen el datasheet de la memoria y el del decodificador.
  
@@ -403,7 +407,9 @@ Agrupa los dos métodos que miden tiempo.
  
 ##### VIGILANTE_CEM
 
-![VIGILANTE_CEM](../Images/VIGILANTE_CEM.svg)
+<p align="center">
+  <img src="../Images/VIGILANTE_CEM.svg" alt="VIGILANTE_CEM method">
+</p>
  
 **Finalidad.** Vigila el límite `tCEM` del datasheet: el CE# de una memoria no puede permanecer en bajo más de 4 µs, porque eso bloquea su refresco interno y corrompe los datos. VIGILANTE_CEM cuenta cuántos ciclos lleva `ce_n_o` en bajo y activa `t_cem` al llegar a `T_CEM_LIM`. Cada vez que `ce_n_o` sube, el contador vuelve a cero.
  
@@ -422,7 +428,9 @@ No detiene nada por sí mismo: solo avisa. Quien actúa es PAUSA_CEM.
  
 #### SERIAL
 
-![SERIAL method](../Images/SERIAL.svg)
+<p align="center">
+  <img src="../Images/SERIAL.svg" alt="SERIAL method">
+</p>
  
 **Finalidad.** Es el único método que mueve bits por los pines hacia y desde las memorias. Reúne tres tareas:
  
@@ -482,7 +490,9 @@ Sus valores iniciales (SCLK = 0 y SIO[3:0] en bajo) cumplen lo que exige el data
  
 #### PAUSA_CEM
 
-![PAUSA_CEM method](../Images/PAUSA_CEM.svg)
+<p align="center">
+  <img src="../Images/PAUSA_CEM.svg" alt="PAUSA_CEM method">
+</p>
  
 **Finalidad.** Actúa cuando VIGILANTE_CEM avisa que el CE# lleva demasiado tiempo en bajo. Pausa la transacción para que la memoria refresque y luego la deja lista para continuar donde iba.
  
@@ -527,7 +537,9 @@ No tiene variables internas.
  
 #### INICIALIZACIÓN
 
-![INICIALIZACIÓN function](../Images/INICIALIZACIÓN.svg)
+<p align="center">
+  <img src="../Images/INICIALIZACIÓN.svg" alt="INICIALIZACIÓN function">
+</p>
  
 **Finalidad.** Prepara las cuatro memorias desde el encendido hasta dejarlas en modo QPI y listas para recibir peticiones de la CPU.
  
@@ -560,7 +572,9 @@ Mientras dura la inicialización, `wbusy` y `rbusy` están en 1, así que la CPU
  
 #### ACCESO
 
-![ACCESO function](../Images/ACCESO.svg)
+<p align="center">
+  <img src="../Images/ACCESO.svg" alt="ACCESO function">
+</p>
  
 **Finalidad.** Atiende las peticiones de la CPU una vez terminada la inicialización. Dirige la transacción completa y delega cada parte en una función:
  
@@ -606,7 +620,9 @@ Mientras dura la inicialización, `wbusy` y `rbusy` están en 1, así que la CPU
  
 #### DECODIFICACIÓN
 
-![DECODIFICACIÓN function](../Images/DECODIFICACION.svg)
+<p align="center">
+  <img src="../Images/DECODIFICACION.svg" alt="DECODIFICACIÓN function">
+</p>
  
 **Finalidad.** Determina **a cuál de las cuatro memorias** va la transacción. Toma los dos bits más altos de la dirección (`addr_r[24:23]`), que son los que van a las entradas A1 y A0 del SN74HCS138. ACCESO es quien asigna el resultado a `sel_o`, siempre con CE# en alto.
  
@@ -619,7 +635,8 @@ Mientras dura la inicialización, `wbusy` y `rbusy` están en 1, así que la CPU
  
 #### DIRECCIONAMIENTO
 
-![DIRECCIONAMIENTO function](../Images/DIRECCIONAMIENTO.svg)
+<p align="center">
+  <img src="../Images/DIRECCIONAMIENTO.svg" alt="DIRECCIONAMIENTO function">
  
 **Finalidad.** Indica **en qué posición** dentro de la memoria elegida se lee o escribe, y la envía. Arma la dirección de 24 bits que espera la memoria:
  
@@ -638,7 +655,9 @@ Mientras dura la inicialización, `wbusy` y `rbusy` están en 1, así que la CPU
  
 #### ESCRITURA
 
-![ESCRITURA function](../Images/ESCRITURA.svg)
+<p align="center">
+  <img src="../Images/ESCRITURA.svg" alt="ESCRITURA function">
+</p>
  
 **Finalidad.** Envía la palabra de la CPU a la memoria. Primero reordena los bytes para que salga primero el de la dirección más baja (`wdata_r[7:0]`). Antes de la fase de datos llama a PAUSA_CEM, por si hiciera falta el refresco.
  
@@ -656,7 +675,9 @@ Mientras dura la inicialización, `wbusy` y `rbusy` están en 1, así que la CPU
  
 #### LECTURA
 
-![LECTURA function](../Images/LECTURA.svg)
+<p align="center">
+  <img src="../Images/LECTURA.svg" alt="LECTURA function">
+</p>
  
 **Finalidad.** Recibe una palabra de la memoria y la deja en el orden que espera la CPU:
  
@@ -686,3 +707,434 @@ Mientras dura la inicialización, `wbusy` y `rbusy` están en 1, así que la CPU
 | DIRECCIONAMIENTO | PAUSA_CEM | Reenviar la dirección después del refresco. |
 | ESCRITURA | ACCESO | Enviar los datos cuando `we_r = 1`. |
 | LECTURA | ACCESO | Recibir los datos cuando `we_r = 0`. |
+
+La siguiente parte del controlador es el paso a los diagrams de estados a partir de los diagramas funcionales previamente definidos. La intención es la creación de una máquina de estados (FSM) a partir de lo ya definido. En el siguiente paso del flujo de Gajski, el diagrama funcional dice qué operaciones se hacen sobre los datos y en qué orden, mientras que el de estados separa dicho comportamiento en dos secciones: 
+
+- **Control**: la FSM, que decide en qué paso está el algoritmo y qué orden da en cada paso.
+- **Datos (datapath)**: los registros, contadores y comparadores que ejecutan esas órdenes y devuelven banderas de estado.
+
+Algunas consideraciones tenidas en cuenta para la transición: 
+
+### Reglas de conversión
+ 
+| En el diagrama funcional | En el diagrama de estados |
+|---|---|
+| Caja con acción | Un estado. Sus asignaciones se vuelven **salidas** del estado (órdenes al datapath). |
+| Rombo | Transiciones con condición. La comparación la hace un comparador del datapath, que entrega una bandera (`z_...`). |
+| Rombo de espera con lazo "NO" | Un estado con **lazo sobre sí mismo** mientras no se cumpla la condición. |
+| Caja de inicialización (variables internas) | **Valores de reset** de los registros. Si además es un punto al que el algoritmo vuelve, también es un estado. |
+| Operación sobre datos (`x = 0`, `x ++`, `x = y`) | Orden al registro o contador: `x_clr`, `x_inc`, `x_ld`. |
+| Operación que solo reordena o concatena bits (`swap`, `{1'b0, addr_r[22:2], 2'b00}`, `addr_r[24:23]`) | **No genera estado.** En hardware son cables (lógica combinacional). |
+| Llamada a un método o función | Handshake: un estado que da el pulso `go` y un estado de espera que se queda en lazo hasta recibir `done` (ver abajo). |
+
+Dos cajas consecutivas se pueden unir en un sólo estado si la segunda no depende del resultado de la primera, porque en hardware ambas órden se ejecutan en el mismo flanco de reloj. Si la segund usa el valor que la primera acaba de cargar, deben ir en estados distintos. En cada FSM se indica qué cajas se unieron y porqué. 
+
+### **Convenciones de los diagramas**: 
+- **Máquinas de Moore**: las salidas dependen sólo del estado. Dentro de cada círculo se listan sólo las salidas activas (valor 1 o distinto de 0), sino están presentes entonces valen 0.
+- Los registros conservan su valor mientras no reciban una orden. Por eso, por ejemplo, `ce_n_o` sigue en 0 en los estados de espera aunqeu no aparezca el círculo.
+- Salidas marcadas con `*` (sólo en el método `SERIAL`): la orden se ejecuta únicamente en los ciclos en que `sclk_tick=1`. Así se consigue que cada medio periodo de SCLK dure `DIV_H` ciclos de `clk` sin agregar estados de espera.
+- Cada FSM empieza en el estado al que apunta `reset`.
+
+#### Handshake entre FSM
+ 
+Cada método o función llamado es una FSM independiente que espera un pulso `go` y responde con un pulso `done` de un ciclo. Una llamada `[[X]]` del diagrama funcional se convierte, en quien llama, en dos estados:
+ 
+1. **Estado de llamada:** `go_X = 1` durante un ciclo, junto con los parámetros de la llamada.
+2. **Estado de espera (`_W`):** `go_X = 0` y lazo sobre sí mismo mientras `done_X = 0`.
+
+En la implementación, `DONE` es un **pulso de un ciclo** (solo vale 1 en el estado final del método llamado). Esto evita que quien llama lea un `DONE = 1` que quedó de la llamada anterior. Funciona porque quien llama ya está en su estado de espera cuando llega el pulso.
+
+| Método llamado | Pulso de inicio | Pulso de fin | Parámetros | Lo llaman |
+|---|---|---|---|---|
+| ESPERA | `t_go` | `T_DONE` | `t_sel` | INICIALIZACIÓN, ACCESO, PAUSA_CEM |
+| SERIAL | `start` | `DONE` | `dir`, `d_sel`, `len` | INICIALIZACIÓN, ACCESO, DIRECCIONAMIENTO, ESCRITURA, LECTURA, PAUSA_CEM |
+| DIRECCIONAMIENTO | `go_dir` | `done_dir` | — | ACCESO, PAUSA_CEM |
+| ESCRITURA | `go_esc` | `done_esc` | — | ACCESO |
+| LECTURA | `go_lec` | `done_lec` | — | ACCESO |
+| PAUSA_CEM | `go_pau` | `done_pau` | — | ESCRITURA, LECTURA |
+| ACCESO | `init_done` (de INICIALIZACIÓN) | — | — | arranca una sola vez al terminar INICIALIZACIÓN |
+ 
+**Recursos compartidos.** ESPERA, SERIAL y DIRECCIONAMIENTO tienen varios llamadores, pero las llamadas nunca se solapan: siempre hay una sola FSM activa en cada nivel. Por eso las señales `go` y los parámetros de todos los llamadores se combinan con una compuerta OR (cada FSM los pone en 0 fuera de su estado de llamada). Por la misma razón, cada señal `done` la espera una sola FSM a la vez.
+
+#### Codificaciones
+ 
+| Señal | Valor | Significado |
+|---|---|---|
+| `t_sel` | `00` = PWR, `01` = DEC, `10` = GAP, `11` = CPH | Qué constante carga ESPERA: `T_PWR`, `T_DEC`, `T_GAP` o `T_CPH`. |
+| `dir` | `00` = TX, `01` = RX, `10` = DUMMY | Operación de SERIAL. |
+| `d_sel` | `000` = CERO, `001` = CMD, `010` = OP, `011` = A, `100` = PTX | Qué dato carga SERIAL en `sr`: cero, `{CMD[k], 24'b0}`, `{OP, 24'b0}`, `{A, 8'b0}` o `palabra_tx`. |
+| `len` | número de ciclos de SCLK (2, 6, 8 o `N_DUMMY`) | Duración de la transferencia. |
+ 
+#### Registros compartidos
+ 
+- **`ce_n_o`:** un solo registro con dos órdenes, `ce_on` (lo pone en 0) y `ce_off` (lo pone en 1). Lo controlan INICIALIZACIÓN, ACCESO y PAUSA_CEM. Su valor de reset es 1.
+- **`sel_o`:** un solo registro con tres órdenes: `sel_ld_chip` (carga `chip`), `sel_ld_dec` (carga `sel`, la salida de DECODIFICACIÓN) y `sel_clr` (lo pone en `00`).
+- **`wbusy` y `rbusy`:** se combinan así:
+  - `wbusy = busy_i OR (busy_a AND we_r) OR (A_IDLE AND req AND wr)`
+  - `rbusy = busy_i OR (busy_a AND NOT we_r) OR (A_IDLE AND req AND rd)`
+ 
+El último término es combinacional: sube `busy` en el mismo ciclo en que llega la petición, porque la CPU revisa esa señal en ese mismo ciclo.
+
+### Métodos
+ 
+#### RELOJ
+
+<p align="center">
+  <img src="../Images/RELOJ_S.svg" alt="RELOJ_S method">
+</p>
+ 
+**Diagrama:** `E1_RELOJ`
+ 
+**Qué cambia respecto al funcional.** Las cajas `div_cnt = 0` + `sclk_tick = 1` y `div_cnt ++` se resuelven con un **contador módulo `DIV_H`**: cuenta y vuelve a 0 solo al llegar a `DIV_H − 1`. Por eso basta con dos estados: detenido y contando. `sclk_tick` no es una salida de estado sino la salida del comparador del contador, habilitada por el estado: `sclk_tick = tick_en AND tc`, donde `tc = (div_cnt == DIV_H − 1)`. Con `DIV_H = 1`, `tc` vale siempre 1 y hay un pulso en cada ciclo de `R_RUN`.
+ 
+| Señal | Tipo | Viene de / va hacia | Significado |
+|---|---|---|---|
+| `en` | entrada | SERIAL | Activa la generación de pulsos. |
+| `div_clr` | salida | contador `div_cnt` | Pone el contador en 0. |
+| `div_en` | salida | contador `div_cnt` | Habilita la cuenta módulo `DIV_H`. |
+| `tick_en` | salida | compuerta de `sclk_tick` | Deja pasar el pulso del comparador. |
+| `sclk_tick` | salida del datapath | SERIAL | `tick_en AND tc`. |
+ 
+| Estado | Salidas activas | Transiciones | Cajas del funcional |
+|---|---|---|---|
+| `R_STOP` | `div_clr` | `en = 1` → `R_RUN` | B (reset), D |
+| `R_RUN` | `div_en`, `tick_en` | `en = 0` → `R_STOP` | E, F, G |
+ 
+#### ESPERA
+
+<p align="center">
+  <img src="../Images/ESPERA_S.svg" alt="ESPERA_S method">
+</p>
+ 
+**Diagrama:** `E2_ESPERA`
+ 
+En `E_IDLE` carga en cada ciclo la constante elegida por `t_sel` (`tlim_ld`). En el ciclo en que llega `t_go`, el valor cargado es el del llamador. La espera real es `T` ciclos más 2 del handshake; como todas las constantes son tiempos **mínimos** del datasheet, esos 2 ciclos extra no afectan.
+ 
+| Señal | Tipo | Viene de / va hacia | Significado |
+|---|---|---|---|
+| `t_go` | entrada | INICIALIZACIÓN, ACCESO, PAUSA_CEM | Pulso de inicio. |
+| `t_sel` | entrada | los mismos | Constante que se va a esperar. |
+| `z_t` | entrada (bandera) | comparador `cnt_t == T − 1` | La cuenta llegó al final. |
+| `t_clr` | salida | contador `cnt_t` | Pone el contador en 0. |
+| `tlim_ld` | salida | registro del límite `T` | Carga la constante elegida. |
+| `t_inc` | salida | contador `cnt_t` | Incrementa el contador. |
+| `T_DONE` | salida | quien llamó | Pulso de fin. |
+ 
+| Estado | Salidas activas | Transiciones | Cajas del funcional |
+|---|---|---|---|
+| `E_IDLE` | `t_clr`, `tlim_ld` | `t_go = 1` → `E_CNT` | A, B |
+| `E_CNT` | `t_inc` | `z_t = 1` → `E_FIN` | C, D |
+| `E_FIN` | `T_DONE` | → `E_IDLE` | E |
+ 
+#### VIGILANTE_CEM
+
+<p align="center">
+  <img src="../Images/VIGILANTE_CEM_S.svg" alt="VIGILANTE_CEM_S method">
+</p>
+ 
+**Diagrama:** `E3_VIGILANTE_CEM`
+ 
+Cuando `ce_n_o` sube, vuelve a reposo desde cualquier estado: esa condición tiene prioridad. En `V_LIMITE` el contador se detiene y `t_cem` se mantiene en 1 hasta que `ce_n_o` suba.
+ 
+| Señal | Tipo | Viene de / va hacia | Significado |
+|---|---|---|---|
+| `ce_n_o` | entrada | registro `ce_n_o` | Estado del CE#. |
+| `z_cem` | entrada (bandera) | comparador `cem_cnt == T_CEM_LIM` | Se alcanzó el límite. |
+| `cem_clr` | salida | contador `cem_cnt` | Pone el contador en 0. |
+| `cem_inc` | salida | contador `cem_cnt` | Incrementa el contador. |
+| `t_cem` | salida | PAUSA_CEM | Aviso de límite alcanzado. |
+ 
+| Estado | Salidas activas | Transiciones | Cajas del funcional |
+|---|---|---|---|
+| `V_REPOSO` | `cem_clr` | `ce_n_o = 0` → `V_CUENTA` | B, D |
+| `V_CUENTA` | `cem_inc` | `ce_n_o = 1` → `V_REPOSO`; `z_cem = 1` → `V_LIMITE` | G |
+| `V_LIMITE` | `t_cem` | `ce_n_o = 1` → `V_REPOSO` | F |
+ 
+#### SERIAL
+
+<p align="center">
+  <img src="../Images/SERIAL_S.svg" alt="SERIAL_S method">
+</p>
+ 
+**Diagrama:** `E4_SERIAL`
+ 
+**Qué cambia respecto al funcional:**
+ 
+- La caja B (valores iniciales) son los **valores de reset**: `sr = 0`, `cnt = 0`, `sclk_o = 0`, `oe = 1111`, `sio_out = 0000`. No es un estado, porque al terminar cada transferencia SERIAL vuelve a C (espera de `start`), no a B.
+- Las cajas D y F (o D y G) se unen: preparar la transferencia y cargar el dato no dependen una de otra.
+- Cada rombo de espera de `sclk_tick` se une con la caja que lo sigue: el estado da la orden, y esta solo se ejecuta cuando llega el pulso (salidas con `*`).
+- `sio_out` es un **registro**, no un cable desde `sr`. Se carga en el medio periodo bajo (`S_LO`) y no cambia cuando `sr` se desplaza en el flanco de subida (`S_HI`). Así el dato se mantiene estable después del flanco, como exige `tHD` del datasheet.
+- El final (caja N) se divide en dos estados: `S_FIN` baja SCLK al llegar el pulso y `S_END` libera el bus y da el pulso `DONE`.
+- `qpi` no afecta las transiciones: solo elige, en el datapath, si el desplazamiento es de 1 o 4 bits y qué valor toma `oe` con `oe_tx`.
+ 
+| Señal | Tipo | Viene de / va hacia | Significado |
+|---|---|---|---|
+| `start` | entrada | llamadores | Pulso de inicio. |
+| `dir` | entrada | llamadores | Operación (`TX`, `RX`, `DUMMY`). |
+| `sclk_tick` | entrada | RELOJ | Autoriza el siguiente medio periodo. |
+| `z_last` | entrada (bandera) | comparador `cnt == len_r − 1` | Es el último ciclo de SCLK. |
+| `len_ld` | salida | registro `len_r` | Guarda la duración pedida por el llamador. |
+| `cnt_clr` | salida | contador `cnt` | Pone el contador en 0. |
+| `sr_ld` | salida | registro `sr` | Carga el dato elegido por `d_sel`. |
+| `oe_tx` | salida | registro `oe` | `oe = 1111` (QPI) o `0001` (SPI). |
+| `oe_off` | salida | registro `oe` | `oe = 0000`, bus libre. |
+| `en` | salida | RELOJ | Activa la generación de `sclk_tick`. |
+| `sclk_lo*` | salida | registro `sclk_o` | Pone SCLK en 0. |
+| `sio_ld*` | salida | registro `sio_out` | Copia la parte alta de `sr` al bus. |
+| `sclk_hi*` | salida | registro `sclk_o` | Pone SCLK en 1. |
+| `sr_sh*` | salida | registro `sr` | Desplaza 1 o 4 bits y mete `sio_in` por la derecha. |
+| `cnt_inc*` | salida | contador `cnt` | Cuenta un ciclo de SCLK. |
+| `DONE` | salida | llamadores | Pulso de fin. |
+ 
+| Estado | Salidas activas | Transiciones | Cajas del funcional |
+|---|---|---|---|
+| `S_IDLE` | `len_ld` | `start = 1` y `dir = TX` → `S_LD_TX`; `start = 1` y `dir ≠ TX` → `S_LD_RX` | C, E |
+| `S_LD_TX` | `cnt_clr`, `sr_ld`, `oe_tx`, `en` | → `S_LO` | D, F |
+| `S_LD_RX` | `cnt_clr`, `oe_off`, `en` | → `S_LO` | D, G |
+| `S_LO` | `en`, `sclk_lo*`, `sio_ld*` | `sclk_tick = 1` → `S_HI` | H, I |
+| `S_HI` | `en`, `sclk_hi*`, `sr_sh*`, `cnt_inc*` | `sclk_tick = 1` y `z_last = 0` → `S_LO`; `sclk_tick = 1` y `z_last = 1` → `S_FIN` | J, K, L |
+| `S_FIN` | `en`, `sclk_lo*` | `sclk_tick = 1` → `S_END` | M, N |
+| `S_END` | `oe_off`, `DONE` | → `S_IDLE` | N |
+ 
+#### PAUSA_CEM
+
+<p align="center">
+  <img src="../Images/PAUSA_CEM_S.svg" alt="PAUSA_CEM_S method">
+</p>
+ 
+**Diagrama:** `E5_PAUSA_CEM`
+ 
+La decisión `t_cem == 1 ?` se evalúa en la misma transición que recibe `go_pau`. Si no hace falta pausar, pasa directo a `P_FIN` y devuelve el control en 2 ciclos. Las cajas "cambiar CE#" y "llamar a ESPERA" se unen en un estado porque la espera empieza a contar desde el mismo flanco en que cambia CE#.
+ 
+| Señal | Tipo | Viene de / va hacia | Significado |
+|---|---|---|---|
+| `go_pau` | entrada | ESCRITURA, LECTURA | Pulso de inicio. |
+| `t_cem` | entrada | VIGILANTE_CEM | Aviso de límite. |
+| `we_r` | entrada | registro de ACCESO | 1 = escritura, 0 = lectura. |
+| `T_DONE`, `DONE`, `done_dir` | entradas | ESPERA, SERIAL, DIRECCIONAMIENTO | Fin de cada llamada. |
+| `ce_off`, `ce_on` | salidas | registro `ce_n_o` | Sube o baja CE#. |
+| `t_go`, `t_sel` | salidas | ESPERA | Llamada a ESPERA. |
+| `start`, `dir`, `d_sel`, `len` | salidas | SERIAL | Llamada a SERIAL. |
+| `go_dir` | salida | DIRECCIONAMIENTO | Llamada a DIRECCIONAMIENTO. |
+| `done_pau` | salida | ESCRITURA, LECTURA | Pulso de fin. |
+ 
+| Estado | Salidas activas | Transiciones | Cajas del funcional |
+|---|---|---|---|
+| `P_IDLE` | — | `go_pau = 1` y `t_cem = 0` → `P_FIN`; `go_pau = 1` y `t_cem = 1` → `P_CEOFF` | A, B, C |
+| `P_CEOFF` | `ce_off`, `t_go`, `t_sel = CPH` | → `P_CPH_W` | D, E |
+| `P_CPH_W` | — | `T_DONE = 1` → `P_CEON` | E |
+| `P_CEON` | `ce_on`, `t_go`, `t_sel = DEC` | → `P_DEC_W` | F, G |
+| `P_DEC_W` | — | `T_DONE = 1` → `P_OP` | G |
+| `P_OP` | `start`, `dir = TX`, `d_sel = OP`, `len = 2` | → `P_OP_W` | H |
+| `P_OP_W` | — | `DONE = 1` → `P_DIR` | I |
+| `P_DIR` | `go_dir` | → `P_DIR_W` | J |
+| `P_DIR_W` | — | `done_dir = 1` y `we_r = 1` → `P_FIN`; `done_dir = 1` y `we_r = 0` → `P_DUM` | J, K |
+| `P_DUM` | `start`, `dir = DUMMY`, `d_sel = CERO`, `len = N_DUMMY` | → `P_DUM_W` | L |
+| `P_DUM_W` | — | `DONE = 1` → `P_FIN` | M |
+| `P_FIN` | `done_pau` | → `P_IDLE` | Z |
+ 
+---
+ 
+### Funciones
+ 
+#### INICIALIZACIÓN
+
+<p align="center">
+  <img src="../Images/INICIALIZACIÓN_S.svg" alt="INICIALIZACIÓN_S function">
+</p>
+ 
+**Diagrama:** `E6_INICIALIZACION`
+ 
+**Qué cambia respecto al funcional:**
+ 
+- La caja B son los valores de reset, y el rombo "¿reset liberado?" es el propio estado de reset: mientras `reset` está activo, la FSM permanece en `I_RESET`.
+- `I_SEL` (cargar `sel_o`) e `I_CE` (bajar CE#) van en **estados separados a propósito**: si cambiaran en el mismo flanco, el 138 podría generar un pulso espurio en el CE# de otra memoria.
+- "Bajar CE#" + "ESPERA(T_DEC)" y "subir CE#" + "ESPERA(T_GAP)" se unen en un estado cada uno.
+- Los rombos `k == 2 ?` y `chip == 3 ?` se evalúan juntos al salir de `I_GAP_W`. Las banderas `z_k` y `z_chip` comparan el valor actual, antes de incrementar.
+- `I_END` es un estado final permanente: activa `init_done` para que ACCESO empiece y libera a la CPU (`busy_i = 0`).
+ 
+| Señal | Tipo | Viene de / va hacia | Significado |
+|---|---|---|---|
+| `reset` | entrada | caja negra | Mantiene la FSM en `I_RESET` mientras está activo. |
+| `T_DONE`, `DONE` | entradas | ESPERA, SERIAL | Fin de cada llamada. |
+| `z_k` | entrada (bandera) | comparador `k == 2` | Se envió el último comando del chip. |
+| `z_chip` | entrada (bandera) | comparador `chip == 3` | Se configuró el último chip. |
+| `busy_i` | salida | `wbusy`, `rbusy` | Mantiene a la CPU en espera. |
+| `ce_on`, `ce_off` | salidas | registro `ce_n_o` | Baja o sube CE#. |
+| `sel_ld_chip`, `sel_clr` | salidas | registro `sel_o` | Selecciona el chip actual o vuelve a `00`. |
+| `chip_clr`, `chip_inc` | salidas | contador `chip` | Reinicia o avanza el chip. |
+| `k_clr`, `k_inc` | salidas | contador `k` | Reinicia o avanza el comando. |
+| `qpi_set` | salida | registro `qpi` | Pasa el bus a modo QPI. |
+| `t_go`, `t_sel` | salidas | ESPERA | Llamada a ESPERA. |
+| `start`, `dir`, `d_sel`, `len` | salidas | SERIAL | Llamada a SERIAL. |
+| `init_done` | salida | ACCESO | La inicialización terminó. |
+ 
+| Estado | Salidas activas | Transiciones | Cajas del funcional |
+|---|---|---|---|
+| `I_RESET` | `busy_i`, `ce_off`, `sel_clr`, `chip_clr`, `k_clr` | `reset` liberado → `I_PWR` | A, B, C |
+| `I_PWR` | `busy_i`, `t_go`, `t_sel = PWR` | → `I_PWR_W` | D |
+| `I_PWR_W` | `busy_i` | `T_DONE = 1` → `I_SEL` | D |
+| `I_SEL` | `busy_i`, `sel_ld_chip` | → `I_CE` | E |
+| `I_CE` | `busy_i`, `ce_on`, `t_go`, `t_sel = DEC` | → `I_CE_W` | F, G |
+| `I_CE_W` | `busy_i` | `T_DONE = 1` → `I_TX` | G |
+| `I_TX` | `busy_i`, `start`, `dir = TX`, `d_sel = CMD`, `len = 8` | → `I_TX_W` | H |
+| `I_TX_W` | `busy_i` | `DONE = 1` → `I_CEOFF` | J |
+| `I_CEOFF` | `busy_i`, `ce_off`, `t_go`, `t_sel = GAP` | → `I_GAP_W` | K, L |
+| `I_GAP_W` | `busy_i` | `T_DONE = 1` y `z_k = 0` → `I_KINC`; `T_DONE = 1`, `z_k = 1` y `z_chip = 0` → `I_CHIP`; `T_DONE = 1`, `z_k = 1` y `z_chip = 1` → `I_END` | L, M, O |
+| `I_KINC` | `busy_i`, `k_inc` | → `I_CE` | N |
+| `I_CHIP` | `busy_i`, `chip_inc`, `k_clr` | → `I_SEL` | P |
+| `I_END` | `qpi_set`, `sel_clr`, `init_done` | permanece en `I_END` | Q, R |
+ 
+#### ACCESO
+
+<p align="center">
+  <img src="../Images/ACCESO_S.svg" alt="ACCESO_S function">
+</p>
+ 
+**Diagrama:** `E7_ACCESO`
+ 
+**Qué cambia respecto al funcional:**
+ 
+- **La captura (caja D) se hace en `A_IDLE`.** Los pulsos `rd` y `wr` de la CPU duran un solo ciclo: si la captura se hiciera en el estado siguiente, el pulso ya no estaría. Por eso `A_IDLE` da la orden `cap_ld` en todos sus ciclos; en el ciclo en que llega la petición, captura los valores correctos y sale.
+- **DECODIFICACIÓN (caja E) no genera estado:** `sel = addr_r[24:23]` es un par de cables que llegan al registro `sel_o`.
+- `A_SEL` va después de `A_IDLE` y antes de `A_CE` porque depende de `addr_r` y `we_r`, que se acaban de capturar, y porque `sel_o` debe cambiar con CE# en alto.
+- `A_INIT` espera a que INICIALIZACIÓN termine.
+ 
+| Señal | Tipo | Viene de / va hacia | Significado |
+|---|---|---|---|
+| `init_done` | entrada | INICIALIZACIÓN | Las memorias están listas. |
+| `req` | entrada | caja negra: `cs AND (rd OR wr)` | Petición de la CPU. |
+| `we_r` | entrada | registro `we_r` | 1 = escritura, 0 = lectura. |
+| `T_DONE`, `DONE`, `done_dir`, `done_esc`, `done_lec` | entradas | ESPERA, SERIAL, DIRECCIONAMIENTO, ESCRITURA, LECTURA | Fin de cada llamada. |
+| `cap_ld` | salida | registros `addr_r`, `wdata_r`, `we_r` | Captura la petición. |
+| `busy_a` | salida | `wbusy`, `rbusy` | Transacción en curso. |
+| `sel_ld_dec` | salida | registro `sel_o` | Carga la memoria calculada por DECODIFICACIÓN. |
+| `op_ld` | salida | registro `OP` | Carga `0x38` o `0xEB` según `we_r`. |
+| `ce_on`, `ce_off` | salidas | registro `ce_n_o` | Baja o sube CE#. |
+| `t_go`, `t_sel` | salidas | ESPERA | Llamada a ESPERA. |
+| `start`, `dir`, `d_sel`, `len` | salidas | SERIAL | Llamada a SERIAL. |
+| `go_dir`, `go_esc`, `go_lec` | salidas | DIRECCIONAMIENTO, ESCRITURA, LECTURA | Llamadas a las funciones. |
+| `rdata_ld` | salida | registro `rdata` | Carga la palabra devuelta por LECTURA. |
+ 
+| Estado | Salidas activas | Transiciones | Cajas del funcional |
+|---|---|---|---|
+| `A_INIT` | — | `init_done = 1` → `A_IDLE` | A, B |
+| `A_IDLE` | `cap_ld` | `req = 1` → `A_SEL` | C, D, U |
+| `A_SEL` | `busy_a`, `sel_ld_dec`, `op_ld` | → `A_CE` | E, F |
+| `A_CE` | `busy_a`, `ce_on`, `t_go`, `t_sel = DEC` | → `A_CE_W` | G, H |
+| `A_CE_W` | `busy_a` | `T_DONE = 1` → `A_OP` | H |
+| `A_OP` | `busy_a`, `start`, `dir = TX`, `d_sel = OP`, `len = 2` | → `A_OP_W` | I |
+| `A_OP_W` | `busy_a` | `DONE = 1` → `A_DIR` | K |
+| `A_DIR` | `busy_a`, `go_dir` | → `A_DIR_W` | M |
+| `A_DIR_W` | `busy_a` | `done_dir = 1` y `we_r = 1` → `A_ESC`; `done_dir = 1` y `we_r = 0` → `A_LEC` | M, O |
+| `A_ESC` | `busy_a`, `go_esc` | → `A_ESC_W` | P |
+| `A_ESC_W` | `busy_a` | `done_esc = 1` → `A_CLOSE` | P |
+| `A_LEC` | `busy_a`, `go_lec` | → `A_LEC_W` | Q |
+| `A_LEC_W` | `busy_a` | `done_lec = 1` → `A_RD` | Q |
+| `A_RD` | `busy_a`, `rdata_ld` | → `A_CLOSE` | Q3 |
+| `A_CLOSE` | `busy_a`, `ce_off`, `t_go`, `t_sel = CPH` | → `A_CPH_W` | S, T |
+| `A_CPH_W` | `busy_a` | `T_DONE = 1` → `A_IDLE` | T |
+
+#### DECODIFICACIÓN
+ 
+**No tiene diagrama de estados.** Su única operación, `sel = addr_r[24:23]`, toma dos bits de un registro y los entrega a otro: no hay pasos, esperas ni decisiones. En hardware es **lógica combinacional** (dos cables).
+
+#### DIRECCIONAMIENTO
+
+<p align="center">
+  <img src="../Images/DIRECCIONAMIENTO_S.svg" alt="DIRECCIONAMIENTO_S function">
+</p>
+ 
+**Diagrama:** `E8_DIRECCIONAMIENTO`
+ 
+La caja C (`A = {1'b0, addr_r[22:2], 2'b00}`) no genera estado: es una concatenación de cables que llega a la entrada `A` del selector `d_sel` de SERIAL.
+ 
+| Señal | Tipo | Viene de / va hacia | Significado |
+|---|---|---|---|
+| `go_dir` | entrada | ACCESO, PAUSA_CEM | Pulso de inicio. |
+| `DONE` | entrada | SERIAL | Fin del envío. |
+| `start`, `dir`, `d_sel`, `len` | salidas | SERIAL | Llamada a SERIAL. |
+| `done_dir` | salida | ACCESO, PAUSA_CEM | Pulso de fin. |
+ 
+| Estado | Salidas activas | Transiciones | Cajas del funcional |
+|---|---|---|---|
+| `D_IDLE` | — | `go_dir = 1` → `D_TX` | A, B, C |
+| `D_TX` | `start`, `dir = TX`, `d_sel = A`, `len = 6` | → `D_TX_W` | D |
+| `D_TX_W` | — | `DONE = 1` → `D_FIN` | F |
+| `D_FIN` | `done_dir` | → `D_IDLE` | G |
+ 
+#### ESCRITURA
+
+<p align="center">
+  <img src="../Images/ESCRITURA_S.svg" alt="ESCRITURA_S function">
+</p>
+ 
+**Diagrama:** `E9_ESCRITURA`
+ 
+La caja C (`palabra_tx = swap(wdata_r)`) no genera estado: el reordenamiento de bytes es un cruce de cables que llega a la entrada `PTX` del selector `d_sel` de SERIAL.
+ 
+| Señal | Tipo | Viene de / va hacia | Significado |
+|---|---|---|---|
+| `go_esc` | entrada | ACCESO | Pulso de inicio. |
+| `done_pau`, `DONE` | entradas | PAUSA_CEM, SERIAL | Fin de cada llamada. |
+| `go_pau` | salida | PAUSA_CEM | Llamada a PAUSA_CEM. |
+| `start`, `dir`, `d_sel`, `len` | salidas | SERIAL | Llamada a SERIAL. |
+| `done_esc` | salida | ACCESO | Pulso de fin. |
+ 
+| Estado | Salidas activas | Transiciones | Cajas del funcional |
+|---|---|---|---|
+| `W_IDLE` | — | `go_esc = 1` → `W_PAU` | A, B, C |
+| `W_PAU` | `go_pau` | → `W_PAU_W` | D |
+| `W_PAU_W` | — | `done_pau = 1` → `W_TX` | D |
+| `W_TX` | `start`, `dir = TX`, `d_sel = PTX`, `len = 8` | → `W_TX_W` | E |
+| `W_TX_W` | — | `DONE = 1` → `W_FIN` | F |
+| `W_FIN` | `done_esc` | → `W_IDLE` | G |
+ 
+#### LECTURA
+
+<p align="center">
+  <img src="../Images/LECTURA_S.svg" alt="LECTURA_S function">
+</p>
+ 
+**Diagrama:** `E10_LECTURA`
+ 
+El reordenamiento `palabra = swap(sr)` es un cruce de cables. Lo único que genera es la orden `pal_ld`, que guarda el resultado en el registro `palabra` en el mismo estado en que se da el pulso de fin. ACCESO lo copia a `rdata` en el ciclo siguiente (`A_RD`), cuando el registro ya tiene el valor nuevo.
+ 
+| Señal | Tipo | Viene de / va hacia | Significado |
+|---|---|---|---|
+| `go_lec` | entrada | ACCESO | Pulso de inicio. |
+| `DONE`, `done_pau` | entradas | SERIAL, PAUSA_CEM | Fin de cada llamada. |
+| `start`, `dir`, `d_sel`, `len` | salidas | SERIAL | Llamadas a SERIAL. |
+| `go_pau` | salida | PAUSA_CEM | Llamada a PAUSA_CEM. |
+| `pal_ld` | salida | registro `palabra` | Guarda `swap(sr)`. |
+| `done_lec` | salida | ACCESO | Pulso de fin. |
+ 
+| Estado | Salidas activas | Transiciones | Cajas del funcional |
+|---|---|---|---|
+| `L_IDLE` | — | `go_lec = 1` → `L_DUM` | A, B |
+| `L_DUM` | `start`, `dir = DUMMY`, `d_sel = CERO`, `len = N_DUMMY` | → `L_DUM_W` | C |
+| `L_DUM_W` | — | `DONE = 1` → `L_PAU` | E |
+| `L_PAU` | `go_pau` | → `L_PAU_W` | F |
+| `L_PAU_W` | — | `done_pau = 1` → `L_RX` | F |
+| `L_RX` | `start`, `dir = RX`, `d_sel = CERO`, `len = 8` | → `L_RX_W` | H |
+| `L_RX_W` | — | `DONE = 1` → `L_FIN` | J |
+| `L_FIN` | `pal_ld`, `done_lec` | → `L_IDLE` | L, K |
+ 
+---
+ 
+#### Resumen
+ 
+| FSM | Estados | Tipo |
+|---|---|---|
+| RELOJ | 2 | concurrente |
+| ESPERA | 3 | llamada |
+| VIGILANTE_CEM | 3 | concurrente |
+| SERIAL | 7 | llamada |
+| PAUSA_CEM | 12 | llamada |
+| INICIALIZACIÓN | 13 | principal (una vez) |
+| ACCESO | 16 | principal (permanente) |
+| DECODIFICACIÓN | — | combinacional |
+| DIRECCIONAMIENTO | 4 | llamada |
+| ESCRITURA | 6 | llamada |
+| LECTURA | 8 | llamada |
+ 
